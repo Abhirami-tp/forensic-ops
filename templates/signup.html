@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up | Digital Forensic Analysis System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@600;700;900&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --cyan: #00d4ff;
+            --violet: #8b5cf6;
+            --emerald: #10d9a0;
+            --rose: #f43f5e;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: #03040d;
+            position: relative;
+            overflow: hidden;
+            color: #f0f4ff;
+        }
+
+        /* Aurora background */
+        .aurora {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .aurora::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 70% 55% at 20% 0%, rgba(139, 92, 246, 0.13) 0%, transparent 55%),
+                radial-gradient(ellipse 60% 50% at 85% 8%, rgba(0, 212, 255, 0.12) 0%, transparent 55%),
+                radial-gradient(ellipse 40% 30% at 50% 100%, rgba(16, 217, 160, 0.07) 0%, transparent 60%);
+            animation: auroraShift 14s ease infinite alternate;
+        }
+
+        @keyframes auroraShift {
+            0% {
+                filter: hue-rotate(0deg)
+            }
+
+            100% {
+                filter: hue-rotate(20deg)
+            }
+        }
+
+        /* Hex grid */
+        .hex-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            opacity: 0.18;
+        }
+
+        .hex-grid svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Binary rain */
+        .binary-rain {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .bin-col {
+            position: absolute;
+            top: -100%;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: rgba(139, 92, 246, 0.18);
+            writing-mode: vertical-lr;
+            animation: binRain linear infinite;
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        @keyframes binRain {
+            0% {
+                top: -100%;
+                opacity: 0
+            }
+
+            5% {
+                opacity: 1
+            }
+
+            95% {
+                opacity: 1
+            }
+
+            100% {
+                top: 100%;
+                opacity: 0
+            }
+        }
+
+        @keyframes scanMove {
+            0% {
+                top: -2px
+            }
+
+            100% {
+                top: 100vh
+            }
+        }
+
+        .scanline {
+            position: fixed;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.6), transparent);
+            animation: scanMove 8s linear infinite;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.4;
+        }
+
+        /* Corner decorations */
+        .corner {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .corner-tl {
+            top: 16px;
+            left: 16px;
+            border-top: 1.5px solid rgba(139, 92, 246, 0.5);
+            border-left: 1.5px solid rgba(139, 92, 246, 0.5);
+        }
+
+        .corner-tr {
+            top: 16px;
+            right: 16px;
+            border-top: 1.5px solid rgba(0, 212, 255, 0.5);
+            border-right: 1.5px solid rgba(0, 212, 255, 0.5);
+        }
+
+        .corner-bl {
+            bottom: 16px;
+            left: 16px;
+            border-bottom: 1.5px solid rgba(139, 92, 246, 0.5);
+            border-left: 1.5px solid rgba(139, 92, 246, 0.5);
+        }
+
+        .corner-br {
+            bottom: 16px;
+            right: 16px;
+            border-bottom: 1.5px solid rgba(0, 212, 255, 0.5);
+            border-right: 1.5px solid rgba(0, 212, 255, 0.5);
+        }
+
+        .signup-wrap {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .signup-card {
+            background: rgba(7, 10, 28, 0.92);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            border-radius: 20px;
+            padding: 38px 34px 28px;
+            border: 1px solid rgba(139, 92, 246, 0.14);
+            box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 60px rgba(139, 92, 246, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-glow-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--violet) 40%, var(--cyan) 70%, transparent);
+            opacity: 0;
+            animation: glowBarAppear 1s 0.3s forwards;
+        }
+
+        @keyframes glowBarAppear {
+            from {
+                opacity: 0;
+                transform: scaleX(0.4)
+            }
+
+            to {
+                opacity: 0.95;
+                transform: scaleX(1)
+            }
+        }
+
+        .card-corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+
+        .card-corner-tl {
+            top: 6px;
+            left: 6px;
+            border-top: 1px solid rgba(139, 92, 246, 0.4);
+            border-left: 1px solid rgba(139, 92, 246, 0.4);
+        }
+
+        .card-corner-tr {
+            top: 6px;
+            right: 6px;
+            border-top: 1px solid rgba(0, 212, 255, 0.4);
+            border-right: 1px solid rgba(0, 212, 255, 0.4);
+        }
+
+        .card-corner-bl {
+            bottom: 6px;
+            left: 6px;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.4);
+            border-left: 1px solid rgba(139, 92, 246, 0.4);
+        }
+
+        .card-corner-br {
+            bottom: 6px;
+            right: 6px;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.4);
+            border-right: 1px solid rgba(0, 212, 255, 0.4);
+        }
+
+        .card-glow-bg {
+            position: absolute;
+            top: -80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 250px;
+            height: 200px;
+            background: radial-gradient(ellipse, rgba(139, 92, 246, 0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .brand-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            margin-bottom: 26px;
+            animation: fadeUp 0.6s 0.15s ease forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(14px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .brand-icon-wrap {
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .brand-icon {
+            width: 58px;
+            height: 58px;
+            background: linear-gradient(135deg, var(--violet), var(--cyan));
+            border-radius: 17px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            color: #fff;
+            box-shadow: 0 8px 28px rgba(139, 92, 246, 0.35), 0 0 0 1px rgba(139, 92, 246, 0.2);
+            animation: iconPulse 3s ease-in-out infinite;
+            position: relative;
+            z-index: 1;
+        }
+
+        @keyframes iconPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 8px 28px rgba(139, 92, 246, 0.35), 0 0 0 1px rgba(139, 92, 246, 0.2);
+            }
+
+            50% {
+                box-shadow: 0 8px 36px rgba(0, 212, 255, 0.4), 0 0 0 1px rgba(0, 212, 255, 0.25);
+            }
+        }
+
+        .brand-icon-ring {
+            position: absolute;
+            inset: -8px;
+            border-radius: 25px;
+            border: 1px solid rgba(139, 92, 246, 0.18);
+            animation: ringPulse 3s ease-in-out infinite;
+        }
+
+        @keyframes ringPulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.5
+            }
+
+            50% {
+                transform: scale(1.08);
+                opacity: 0
+            }
+        }
+
+        .brand-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: #f0f4ff;
+            margin-bottom: 3px;
+        }
+
+        .brand-name span {
+            background: linear-gradient(90deg, var(--violet), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-sub {
+            font-size: 0.73rem;
+            color: rgba(141, 160, 204, 0.6);
+            letter-spacing: 0.06em;
+        }
+
+        .sys-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 8px;
+            padding: 3px 10px;
+            border: 1px solid rgba(139, 92, 246, 0.25);
+            border-radius: 999px;
+            background: rgba(139, 92, 246, 0.07);
+            font-size: 0.63rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--violet);
+            letter-spacing: 0.08em;
+        }
+
+        .sys-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--violet);
+            box-shadow: 0 0 6px var(--violet);
+            animation: sysDot 2s infinite;
+        }
+
+        @keyframes sysDot {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.3
+            }
+        }
+
+        .form-wrap {
+            animation: fadeUp 0.6s 0.3s ease forwards;
+            opacity: 0;
+        }
+
+        .field-group {
+            margin-bottom: 16px;
+        }
+
+        .field-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: rgba(141, 160, 204, 0.75);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .field-label-dot {
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: var(--violet);
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(141, 160, 204, 0.4);
+            font-size: 0.92rem;
+            pointer-events: none;
+            transition: color 0.2s;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 11px 40px 11px 38px;
+            border: 1px solid rgba(70, 110, 200, 0.2);
+            border-radius: 10px;
+            font-size: 0.88rem;
+            font-family: 'Inter', sans-serif;
+            color: #f0f4ff;
+            background: rgba(3, 8, 24, 0.75);
+            transition: all 0.22s;
+            outline: none;
+        }
+
+        .field-input::placeholder {
+            color: rgba(141, 160, 204, 0.3);
+        }
+
+        .field-input:focus {
+            border-color: rgba(139, 92, 246, 0.55);
+            background: rgba(139, 92, 246, 0.04);
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1), 0 0 20px rgba(139, 92, 246, 0.06);
+        }
+
+        .input-wrap:focus-within .input-icon {
+            color: var(--violet);
+        }
+
+        .pw-toggle {
+            position: absolute;
+            right: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: rgba(141, 160, 204, 0.4);
+            cursor: pointer;
+            font-size: 0.92rem;
+            padding: 3px;
+            transition: color 0.2s;
+        }
+
+        .pw-toggle:hover {
+            color: var(--violet);
+        }
+
+        .alert-error {
+            background: rgba(244, 63, 94, 0.08);
+            color: #fda4af;
+            padding: 10px 13px;
+            border-radius: 8px;
+            border: 1px solid rgba(244, 63, 94, 0.25);
+            margin-bottom: 16px;
+            font-size: 0.84rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .alert-success {
+            background: rgba(16, 217, 160, 0.08);
+            color: #5eead4;
+            padding: 10px 13px;
+            border-radius: 8px;
+            border: 1px solid rgba(16, 217, 160, 0.25);
+            margin-bottom: 16px;
+            font-size: 0.84rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            border: none;
+            color: #f0f4ff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            font-family: 'Inter', sans-serif;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--violet), var(--cyan));
+            position: relative;
+            overflow: hidden;
+            transition: all 0.25s;
+            box-shadow: 0 6px 24px rgba(139, 92, 246, 0.28);
+            margin-top: 6px;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(139, 92, 246, 0.42);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-shine {
+            position: absolute;
+            top: 0;
+            left: -130%;
+            width: 130%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+            transform: skewX(-20deg);
+            animation: shine 1.8s linear infinite;
+            display: none;
+        }
+
+        .submit-btn.loading .btn-shine {
+            display: block;
+        }
+
+        @keyframes shine {
+            from {
+                left: -130%
+            }
+
+            to {
+                left: 130%
+            }
+        }
+
+        .btn-content {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            position: relative;
+        }
+
+        .btn-spinner {
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(240, 244, 255, 0.3);
+            border-top-color: #f0f4ff;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            display: none;
+        }
+
+        .submit-btn.loading .btn-spinner {
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .card-footer-links {
+            margin-top: 18px;
+            text-align: center;
+            animation: fadeUp 0.6s 0.45s ease forwards;
+            opacity: 0;
+        }
+
+        .card-footer-links p {
+            font-size: 0.82rem;
+            color: rgba(141, 160, 204, 0.6);
+            margin-bottom: 5px;
+        }
+
+        .card-footer-links a {
+            color: var(--violet);
+            text-decoration: none;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        .card-footer-links a:hover {
+            opacity: 0.75;
+        }
+
+        .security-note {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.68rem;
+            color: rgba(141, 160, 204, 0.35);
+            letter-spacing: 0.04em;
+            margin-top: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        @media (max-width:480px) {
+            .signup-card {
+                padding: 30px 20px 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="scanline"></div>
+    <div class="aurora"></div>
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+
+    <div class="hex-grid">
+        <svg xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="hex" x="0" y="0" width="56" height="96" patternUnits="userSpaceOnUse"
+                    patternTransform="scale(1.2)">
+                    <polygon points="28,2 54,16 54,44 28,58 2,44 2,16" fill="none" stroke="rgba(139,92,246,0.35)"
+                        stroke-width="0.8" />
+                    <polygon points="0,58 26,72 26,100 0,114" fill="none" stroke="rgba(0,212,255,0.2)"
+                        stroke-width="0.8" />
+                    <polygon points="56,58 82,72 82,100 56,114" fill="none" stroke="rgba(0,212,255,0.2)"
+                        stroke-width="0.8" />
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#hex)" />
+        </svg>
+    </div>
+
+    <div class="binary-rain" id="binRain"></div>
+
+    <div class="signup-wrap">
+        <div class="signup-card">
+            <div class="card-glow-bar"></div>
+            <div class="card-glow-bg"></div>
+            <div class="card-corner card-corner-tl"></div>
+            <div class="card-corner card-corner-tr"></div>
+            <div class="card-corner card-corner-bl"></div>
+            <div class="card-corner card-corner-br"></div>
+
+            <div class="brand-section">
+                <div class="brand-icon-wrap">
+                    <div class="brand-icon"><i class="bi bi-person-badge-fill"></i></div>
+                    <div class="brand-icon-ring"></div>
+                </div>
+                <div class="brand-name">FORENSIC <span>OPS</span></div>
+                <div class="brand-sub">Create your investigator account</div>
+                <div class="sys-tag">
+                    <div class="sys-dot"></div> REGISTRATION OPEN
+                </div>
+            </div>
+
+            {% if error %}
+            <div class="alert-error"><i class="bi bi-exclamation-triangle-fill"></i>{{ error }}</div>
+            {% endif %}
+            {% if success %}
+            <div class="alert-success"><i class="bi bi-check-circle-fill"></i>{{ success }}</div>
+            {% endif %}
+
+            <form method="POST" action="/signup" id="signupForm">
+                <div class="form-wrap">
+                    <div class="field-group">
+                        <label class="field-label" for="username">
+                            <div class="field-label-dot"></div> Username
+                        </label>
+                        <div class="input-wrap">
+                            <i class="bi bi-person input-icon"></i>
+                            <input class="field-input" type="text" id="username" name="username" required
+                                autocomplete="username" placeholder="Choose a username">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="password">
+                            <div class="field-label-dot"></div> Password
+                        </label>
+                        <div class="input-wrap">
+                            <i class="bi bi-lock input-icon"></i>
+                            <input class="field-input" type="password" id="password" name="password" required
+                                autocomplete="new-password" placeholder="••••••••••">
+                            <button type="button" class="pw-toggle" id="togglePassword" aria-label="Toggle password"><i
+                                    class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="confirm_password">
+                            <div class="field-label-dot"></div> Confirm Password
+                        </label>
+                        <div class="input-wrap">
+                            <i class="bi bi-shield-lock input-icon"></i>
+                            <input class="field-input" type="password" id="confirm_password" name="confirm_password"
+                                required autocomplete="new-password" placeholder="••••••••••">
+                            <button type="button" class="pw-toggle" id="toggleConfirmPassword"
+                                aria-label="Toggle confirm password"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+                    <button type="submit" class="submit-btn" id="signupBtn">
+                        <div class="btn-shine"></div>
+                        <div class="btn-content">
+                            <div class="btn-spinner"></div>
+                            <span id="signupText"><i class="bi bi-person-plus-fill"></i>&nbsp; Create Account</span>
+                        </div>
+                    </button>
+                </div>
+            </form>
+
+            <div class="card-footer-links">
+                <p>Already registered? <a href="/login">Sign in here</a></p>
+                <p class="security-note"><i class="bi bi-lock-fill"></i>&nbsp;Authorized investigators only &bull;
+                    Encrypted</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const rain = document.getElementById('binRain');
+        const cols = Math.floor(window.innerWidth / 28);
+        for (let i = 0; i < cols; i += 2) {
+            const col = document.createElement('div');
+            col.className = 'bin-col';
+            col.style.left = (i * 28) + 'px';
+            col.style.animationDuration = (18 + Math.random() * 20) + 's';
+            col.style.animationDelay = (Math.random() * 18) + 's';
+            col.style.opacity = (0.08 + Math.random() * 0.13).toString();
+            let txt = '';
+            for (let j = 0; j < 30; j++) txt += '01'[Math.floor(Math.random() * 2)];
+            col.textContent = txt;
+            rain.appendChild(col);
+        }
+
+        function wireToggle(inputId, btnId) {
+            const input = document.getElementById(inputId);
+            const btn = document.getElementById(btnId);
+            btn.addEventListener('click', () => {
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+            });
+        }
+        wireToggle('password', 'togglePassword');
+        wireToggle('confirm_password', 'toggleConfirmPassword');
+
+        document.getElementById('signupForm').addEventListener('submit', () => {
+            const btn = document.getElementById('signupBtn');
+            btn.classList.add('loading'); btn.disabled = true;
+            document.getElementById('signupText').innerHTML = 'Creating account&hellip;';
+        });
+    </script>
+</body>
+
+</html>

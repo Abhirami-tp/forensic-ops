@@ -1,0 +1,532 @@
+﻿{% extends "base_dashboard.html" %}
+
+{% block title %}Browser Forensics | Digital Forensic Analysis System{% endblock %}
+{% block module_title %}Browser Forensics{% endblock %}
+{% block module_subtitle %}Analyze browser history, cookies, and downloads for suspicious activity and digital footprints{% endblock %}
+
+{% block head_extra %}
+<style>
+    .report-gen-wrap {
+        text-align: center;
+        margin: 16px 0 8px;
+    }
+    .report-gen-wrap .btn {
+        background: transparent;
+        border: 1px solid rgba(0, 212, 255, 0.32);
+        color: var(--cyan);
+        border-radius: var(--radius-sm);
+        padding: 11px 26px;
+        font-weight: 600;
+        font-size: 0.84rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .report-gen-wrap .btn:hover {
+        background: var(--cyan-dim);
+        border-color: var(--cyan);
+        box-shadow: var(--cyan-glow);
+        transform: translateY(-1px);
+        color: #fff;
+    }
+    .section-title-icon {
+        width: 30px;
+        height: 30px;
+        background: linear-gradient(135deg, var(--cyan-dim), var(--violet-dim));
+        border: 1px solid rgba(0, 212, 255, 0.18);
+        border-radius: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cyan);
+        font-size: 0.8rem;
+        flex-shrink: 0;
+    }
+    .upload-zone-icon {
+        font-size: 2.4rem;
+        color: var(--cyan);
+        opacity: 0.4;
+        margin-bottom: 10px;
+        display: block;
+    }
+    .upload-zone-hint {
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+        margin-bottom: 18px;
+    }
+
+    /* Tab strip for switching result sections */
+    .result-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+    .result-tab {
+        padding: 7px 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 212, 255, 0.2);
+        background: rgba(0, 212, 255, 0.05);
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+    .result-tab:hover {
+        background: var(--cyan-dim);
+        color: var(--cyan);
+        border-color: var(--cyan);
+    }
+    .result-tab.active {
+        background: var(--cyan-dim);
+        color: var(--cyan);
+        border-color: rgba(0, 212, 255, 0.5);
+    }
+
+    /* Flagged URL row */
+    .flag-row {
+        background: rgba(244, 63, 94, 0.04);
+        border: 1px solid rgba(244, 63, 94, 0.15);
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+        font-size: 0.82rem;
+    }
+    .flag-row .flag-url {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--text-primary);
+        word-break: break-all;
+        margin-bottom: 4px;
+    }
+    .flag-row .flag-reasons {
+        color: var(--rose);
+        font-size: 0.75rem;
+    }
+    .flag-row .flag-level-high { color: var(--rose); }
+    .flag-row .flag-level-medium { color: var(--amber); }
+    .flag-row .flag-level-low { color: var(--emerald); }
+    .flag-more {
+        margin-top: 10px;
+        padding-top: 6px;
+        border-top: 1px dashed rgba(0, 212, 255, 0.18);
+    }
+    .flag-more summary {
+        cursor: pointer;
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+        font-weight: 600;
+        user-select: none;
+    }
+    .flag-more[open] summary {
+        color: var(--cyan);
+    }
+
+    /* Mini stat boxes */
+    .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .stat-box {
+        background: rgba(0, 212, 255, 0.04);
+        border: 1px solid rgba(0, 212, 255, 0.12);
+        border-radius: 10px;
+        padding: 12px 14px;
+        text-align: center;
+    }
+    .stat-box .stat-val {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: var(--cyan);
+        line-height: 1;
+    }
+    .stat-box .stat-label {
+        font-size: 0.68rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block module_content %}
+<div class="panel upload-panel">
+    <div class="section-title">
+        <div class="section-title-icon"><i class="bi bi-globe2"></i></div>
+        Upload Browser Export
+    </div>
+    <div class="upload-zone">
+        <i class="bi bi-browser-chrome upload-zone-icon"></i>
+        <p class="upload-zone-hint">Drop your browser history/export file here or click to browse<br>
+            <span style="color:var(--text-muted);font-size:0.75rem;">Supported: JSON, TXT/LOG/CSV, SQLite DB, and copied Chromium <code>History</code> file</span></p>
+        <input type="file" id="fileInput" class="d-none">
+        <label class="upload-label" for="fileInput"><i class="bi bi-folder2-open"></i> Choose Browser File</label>
+        <div class="file-info" id="fileInfo">No file selected</div>
+        <button class="analyze-btn" id="analyzeBtn" disabled>
+            <i class="bi bi-cpu-fill"></i> Analyze Browser Data
+        </button>
+    </div>
+</div>
+
+<!-- Format hint -->
+<div class="panel" style="padding:14px 20px;margin-bottom:20px;background:rgba(0,212,255,0.03);">
+    <div style="font-size:0.78rem;color:var(--text-muted);display:flex;gap:10px;align-items:flex-start;">
+        <i class="bi bi-info-circle" style="color:var(--cyan);flex-shrink:0;margin-top:1px;"></i>
+        <div>
+            <strong style="color:var(--text-secondary);">Supported formats:</strong>
+            JSON object with one or more of these keys:
+            <code style="color:var(--cyan);font-size:0.75rem;">history</code>,
+            <code style="color:var(--cyan);font-size:0.75rem;">cookies</code>,
+            <code style="color:var(--cyan);font-size:0.75rem;">downloads</code> â€” each an array of records.
+            Plain text files are accepted for history-only analysis when each line contains one or more URLs.
+            You can also upload a copied Chromium <code>History</code> SQLite file (close browser first, copy it, then upload).
+        </div>
+    </div>
+</div>
+
+<div class="error-box" id="errorMessage" style="display:none;"></div>
+
+<div class="loading-wrap" id="loading">
+    <div class="loader-ring-wrap">
+        <div class="loader-ring"></div>
+        <div class="loader-ring-inner"></div>
+        <div class="loader-center-dot"></div>
+    </div>
+    <div class="loader-text">Scanning browser artifacts&hellip;</div>
+    <div class="loader-steps">
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+    </div>
+</div>
+
+<section id="results" class="results"></section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+    (() => {
+        let selectedFile = null;
+        let currentResults = null;
+        const fileInput  = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const fileInfo   = document.getElementById('fileInfo');
+        const loading    = document.getElementById('loading');
+        const resultsDiv = document.getElementById('results');
+        const errorDiv   = document.getElementById('errorMessage');
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) { selectedFile = null; analyzeBtn.disabled = true; fileInfo.textContent = 'No file selected'; return; }
+            selectedFile = file;
+            analyzeBtn.disabled = false;
+            fileInfo.innerHTML = `<i class="bi bi-file-earmark-check" style="color:var(--emerald)"></i> <strong>${file.name}</strong> &nbsp;${(file.size / 1024).toFixed(0)} KB`;
+        });
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            setLoading(true); showError(''); resultsDiv.style.display = 'none'; analyzeBtn.disabled = true;
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const raw = await response.text();
+                let data = {};
+                try {
+                    data = raw ? JSON.parse(raw) : {};
+                } catch {
+                    if (!response.ok) {
+                        throw new Error(`Server returned non-JSON error (HTTP ${response.status}). Check terminal logs.`);
+                    }
+                    throw new Error('Server returned invalid response format.');
+                }
+                if (!response.ok || data.error) throw new Error(data.error || `Analysis failed (HTTP ${response.status})`);
+                currentResults = data; renderResults(data);
+            } catch (err) {
+                showError(`<i class="bi bi-exclamation-triangle-fill"></i>&nbsp; Error: ${err.message}`);
+            } finally { setLoading(false); analyzeBtn.disabled = false; }
+        });
+
+        resultsDiv.addEventListener('click', (event) => {
+            // Tab switching
+            const tab = event.target.closest('.result-tab');
+            if (tab) {
+                document.querySelectorAll('.result-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+                tab.classList.add('active');
+                const panelId = tab.dataset.tab;
+                const panel = document.getElementById(panelId);
+                if (panel) panel.style.display = 'block';
+                return;
+            }
+            // Report button
+            if (event.target.closest('.generate-report-btn')) {
+                window.generateReport();
+            }
+        });
+
+        window.generateReport = async function () {
+            if (!currentResults) return;
+            try {
+                const response = await fetch('/generate_report', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: currentResults.filename, file_type: currentResults.file_type, results: currentResults, case_name: 'Browser Forensics ' + new Date().toISOString() })
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Report generation failed');
+                window.location.href = data.download_url;
+            } catch (err) { showError(`<i class="bi bi-exclamation-triangle-fill"></i>&nbsp; Error: ${err.message}`); }
+        };
+
+        function setLoading(v) { loading.style.display = v ? 'block' : 'none'; }
+        function showError(msg) {
+            if (!msg) { errorDiv.style.display = 'none'; errorDiv.innerHTML = ''; return; }
+            errorDiv.innerHTML = msg; errorDiv.style.display = 'flex';
+        }
+        function getRiskLevel(score) {
+            const s = Number(score);
+            if (!Number.isFinite(s) || s < 0.3) return { cls: 'risk-safe', text: 'ðŸŸ¢ Low' };
+            if (s < 0.6) return { cls: 'risk-mid', text: 'ðŸŸ¡ Moderate' };
+            return { cls: 'risk-high', text: 'ðŸ”´ High Risk' };
+        }
+        function getBarClass(s) { s = Number(s); if (!Number.isFinite(s) || s < 0.3) return 'bg-success'; if (s < 0.6) return 'bg-warning'; return 'bg-danger'; }
+        function toPercent(score) { const s = Number(score); return Number.isFinite(s) ? Math.max(0, Math.min(100, Math.round(s * 100))) : 0; }
+        function formatKey(key) { return String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()); }
+
+        function createCard(title, icon, content) {
+            return `<div class="panel result-card"><div class="card-head"><div class="card-head-icon"><i class="bi ${icon}"></i></div>${title}</div>${content}</div>`;
+        }
+        function renderRows(obj) {
+            return Object.entries(obj || {}).map(([key, value]) => {
+                const safeVal = (value === null || value === undefined || value === '') ? 'N/A' : value;
+                return `<div class="result-item"><div class="label">${formatKey(key)}</div><div class="value">${safeVal}</div></div>`;
+            }).join('');
+        }
+        function renderMetric(label, score, subtitle = '') {
+            const pct = toPercent(score); const risk = getRiskLevel(score);
+            return `<div class="metric"><div class="metric-head"><span>${label}</span><span class="risk-badge ${risk.cls}">${risk.text} ${pct}%</span></div><div class="progress"><div class="progress-bar ${getBarClass(score)}" style="width:${pct}%"></div></div>${subtitle ? `<div class="small mt-1" style="color:var(--text-muted)">${subtitle}</div>` : ''}</div>`;
+        }
+
+        function renderStatGrid(stats) {
+            return `<div class="stat-grid">${Object.entries(stats).map(([k, v]) =>
+                `<div class="stat-box"><div class="stat-val">${v}</div><div class="stat-label">${formatKey(k)}</div></div>`
+            ).join('')}</div>`;
+        }
+
+        function truncateMiddle(text, maxLen = 180) {
+            const str = String(text || '');
+            if (str.length <= maxLen) return str;
+            const left = Math.floor((maxLen - 3) * 0.65);
+            const right = Math.max(8, maxLen - 3 - left);
+            return `${str.slice(0, left)}...${str.slice(-right)}`;
+        }
+
+        function renderFlaggedRows(rows, urlKey = 'url') {
+            return rows.map(item => {
+                const reasons = Array.isArray(item.reasons) ? item.reasons : [];
+                const shownReasons = reasons.slice(0, 3);
+                const remainingReasonCount = Math.max(0, reasons.length - shownReasons.length);
+                const reasonsHtml = shownReasons.map(r => `<span>- ${truncateMiddle(r, 140)}</span>`).join('<br>');
+                const levelCls = item.risk_level === 'high' ? 'flag-level-high' : item.risk_level === 'medium' ? 'flag-level-medium' : 'flag-level-low';
+                const rawUrl = item[urlKey] || item.filename || '';
+                const shortUrl = truncateMiddle(rawUrl, 220);
+                return `<div class="flag-row">
+                    <div class="flag-url" title="${rawUrl}">${shortUrl}</div>
+                    ${reasons.length ? `<div class="flag-reasons ${levelCls}">${reasonsHtml}${remainingReasonCount ? `<br><span>- +${remainingReasonCount} more reason(s)</span>` : ''}</div>` : ''}
+                    ${item.visit_count ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Visits: ${item.visit_count}</div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function renderFlaggedUrls(items, urlKey = 'url', titleKey = 'title', maxVisible = 20) {
+            if (!items || !items.length) return `<div class="result-item"><div class="value" style="color:var(--emerald)">No suspicious items detected</div></div>`;
+            const firstBatch = items.slice(0, maxVisible);
+            const overflow = items.slice(maxVisible);
+            let html = renderFlaggedRows(firstBatch, urlKey);
+            if (overflow.length) {
+                html += `<details class="flag-more">
+                    <summary>Show ${overflow.length} more item(s)</summary>
+                    <div style="margin-top:8px;">${renderFlaggedRows(overflow, urlKey)}</div>
+                </details>`;
+            }
+            return html;
+        }
+
+        function renderResults(data) {
+            let html = '';
+
+            // â”€â”€ Overall Assessment â”€â”€
+            if (data.overall_assessment) {
+                const oa = data.overall_assessment;
+                const risk = getRiskLevel(oa.risk_score);
+                const pct = toPercent(oa.risk_score);
+                const cs = oa.contributing_scores || {};
+                let scoreRows = Object.entries(cs).map(([k, v]) =>
+                    `<div class="result-item"><div class="label">${formatKey(k)}</div><div class="value"><span class="risk-badge ${getRiskLevel(v).cls}">${getRiskLevel(v).text} ${toPercent(v)}%</span></div></div>`
+                ).join('');
+                let content = `
+                    <div style="text-align:center;padding:16px 0 8px;">
+                        <div style="font-family:'Orbitron',sans-serif;font-size:2.4rem;font-weight:700;background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">${pct}%</div>
+                        <div class="risk-badge ${risk.cls}" style="margin:8px auto;display:inline-flex;">${risk.text}</div>
+                        <div style="color:var(--text-secondary);font-size:0.82rem;margin-top:6px;">${oa.interpretation || ''}</div>
+                    </div>
+                    ${renderMetric('Overall Browser Risk Score', oa.risk_score)}
+                    ${scoreRows ? `<div style="margin-top:12px;font-size:0.8rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Risk Breakdown</div>${scoreRows}` : ''}
+                `;
+                html += createCard('Overall Risk Assessment', 'bi-shield-exclamation', content);
+            }
+
+            // â”€â”€ Tab strip â”€â”€
+            html += `<div class="result-tabs">
+                <div class="result-tab active" data-tab="tab-history"><i class="bi bi-clock-history"></i> Browse History</div>
+                <div class="result-tab" data-tab="tab-cookies"><i class="bi bi-cookie"></i> Cookies</div>
+                <div class="result-tab" data-tab="tab-downloads"><i class="bi bi-download"></i> Downloads</div>
+            </div>`;
+
+            // â”€â”€ History tab â”€â”€
+            let histHtml = '';
+            if (data.history_analysis) {
+                const ha = data.history_analysis;
+                const vs = ha.visit_summary || {};
+                const sa = ha.suspicious_activity || {};
+                const ta = ha.timeline_analysis || {};
+
+                if (vs.note) {
+                    histHtml += `<div class="result-item"><div class="value" style="color:var(--text-muted)">${vs.note}</div></div>`;
+                } else {
+                    histHtml += renderStatGrid({
+                        'Total Visits': vs.total_visits || 0,
+                        'Unique URLs': vs.unique_urls || 0,
+                        'Unique Domains': vs.unique_domains || 0,
+                        'Suspicious': sa.flagged_count || 0,
+                    });
+                }
+
+                if (sa.suspicion_score !== undefined) {
+                    histHtml += renderMetric('History Suspicion Score', sa.suspicion_score, sa.interpretation || '');
+                }
+
+                if (sa.flagged_urls && sa.flagged_urls.length) {
+                    histHtml += `<div style="margin:14px 0 6px;font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;letter-spacing:0.08em;">Flagged URLs (${sa.flagged_count})</div>`;
+                    histHtml += renderFlaggedUrls(sa.flagged_urls);
+                } else if (vs.total_visits > 0) {
+                    histHtml += `<div class="result-item"><div class="value" style="color:var(--emerald)">âœ“ No suspicious URLs detected in history</div></div>`;
+                }
+
+                if (ta.off_hours_visits > 0) {
+                    histHtml += `<div class="result-item" style="margin-top:10px;"><div class="label">Off-Hours Visits</div><div class="value"><span class="risk-badge risk-mid">${ta.off_hours_visits} visits outside 06:00â€“23:00</span></div></div>`;
+                }
+
+                if (vs.top_visited_urls && vs.top_visited_urls.length) {
+                    histHtml += `<div style="margin:14px 0 6px;font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;letter-spacing:0.08em;">Top Visited URLs</div>`;
+                    histHtml += vs.top_visited_urls.map(e =>
+                        `<div class="result-item"><div class="label" style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.url}</div><div class="value">${e.visits} visits</div></div>`
+                    ).join('');
+                }
+            } else {
+                histHtml = `<div class="result-item"><div class="value" style="color:var(--text-muted)">No history data found.</div></div>`;
+            }
+
+            // â”€â”€ Cookies tab â”€â”€
+            let cookHtml = '';
+            if (data.cookie_analysis) {
+                const ca = data.cookie_analysis;
+                const cs = ca.cookie_summary || {};
+                const ta = ca.tracking_analysis || {};
+                const pa = ca.persistence_analysis || {};
+
+                if (cs.note) {
+                    cookHtml += `<div class="result-item"><div class="value" style="color:var(--text-muted)">${cs.note}</div></div>`;
+                } else {
+                    cookHtml += renderStatGrid({
+                        'Total Cookies': cs.total_cookies || 0,
+                        'Domains': cs.unique_domains || 0,
+                        'Persistent': cs.persistent_cookies || 0,
+                        'Tracking Found': ta.tracking_count || 0,
+                    });
+                }
+
+                if (ta.suspicion_score !== undefined) {
+                    cookHtml += renderMetric('Tracking Exposure', ta.suspicion_score, ta.interpretation || '');
+                }
+
+                if (ta.tracking_cookies && ta.tracking_cookies.length) {
+                    cookHtml += `<div style="margin:14px 0 6px;font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;letter-spacing:0.08em;">Tracking Cookies</div>`;
+                    cookHtml += ta.tracking_cookies.slice(0, 20).map(c =>
+                        `<div class="result-item"><div class="label" style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;">${c.name || ''}</div><div class="value" style="font-size:0.78rem;color:var(--text-muted)">${c.domain || ''}</div></div>`
+                    ).join('');
+                    if (ta.tracking_cookies.length > 20) {
+                        cookHtml += `<div style="font-size:0.75rem;color:var(--text-muted);padding:6px 0;">... and ${ta.tracking_cookies.length - 20} more</div>`;
+                    }
+                }
+
+                if (pa.long_lived_count > 0) {
+                    cookHtml += `<div style="margin-top:16px;">` + renderMetric('Persistence Risk', pa.suspicion_score, pa.interpretation || '') + `</div>`;
+                    cookHtml += `<div style="margin:8px 0 6px;font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;letter-spacing:0.08em;">Long-Lived Cookies (&gt;1 year)</div>`;
+                    cookHtml += pa.long_lived_cookies.slice(0, 10).map(c =>
+                        `<div class="result-item"><div class="label" style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;">${c.name}</div><div class="value" style="font-size:0.78rem;">${c.expires_in_years} years â€” ${c.domain}</div></div>`
+                    ).join('');
+                }
+            } else {
+                cookHtml = `<div class="result-item"><div class="value" style="color:var(--text-muted)">No cookie data found.</div></div>`;
+            }
+
+            // â”€â”€ Downloads tab â”€â”€
+            let dlHtml = '';
+            if (data.download_analysis) {
+                const da = data.download_analysis;
+                const ds = da.download_summary || {};
+                const rd = da.risky_downloads || {};
+
+                if (ds.note) {
+                    dlHtml += `<div class="result-item"><div class="value" style="color:var(--text-muted)">${ds.note}</div></div>`;
+                } else {
+                    dlHtml += renderStatGrid({
+                        'Total Downloads': ds.total_downloads || 0,
+                        'High Risk': ds.high_risk_count || 0,
+                        'Medium Risk': ds.medium_risk_count || 0,
+                        'Low Risk': ds.low_risk_count || 0,
+                    });
+                }
+
+                if (rd.suspicion_score !== undefined) {
+                    dlHtml += renderMetric('Download Risk Score', rd.suspicion_score, rd.interpretation || '');
+                }
+
+                if (rd.risky_downloads && rd.risky_downloads.length) {
+                    dlHtml += `<div style="margin:14px 0 6px;font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;letter-spacing:0.08em;">Flagged Downloads (${rd.risky_count})</div>`;
+                    dlHtml += renderFlaggedUrls(rd.risky_downloads, 'url', 'filename');
+                } else if (ds.total_downloads > 0) {
+                    dlHtml += `<div class="result-item"><div class="value" style="color:var(--emerald)">âœ“ No high-risk downloads detected</div></div>`;
+                }
+            } else {
+                dlHtml = `<div class="result-item"><div class="value" style="color:var(--text-muted)">No download data found.</div></div>`;
+            }
+
+            html += `
+                <div id="tab-history">
+                    ${createCard('Browsing History Analysis', 'bi-clock-history', histHtml)}
+                </div>
+                <div id="tab-cookies" style="display:none;">
+                    ${createCard('Cookie & Tracking Analysis', 'bi-cookie', cookHtml)}
+                </div>
+                <div id="tab-downloads" style="display:none;">
+                    ${createCard('Download Risk Analysis', 'bi-download', dlHtml)}
+                </div>
+            `;
+
+            html += `<div class="report-gen-wrap"><button type="button" class="btn generate-report-btn"><i class="bi bi-file-earmark-pdf"></i> Generate Forensic Report</button></div>`;
+
+            resultsDiv.innerHTML = html;
+            resultsDiv.style.display = 'block';
+        }
+    })();
+</script>
+{% endblock %}
+

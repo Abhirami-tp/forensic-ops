@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Digital Forensic Analysis System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --cyan: #00d4ff;
+            --violet: #8b5cf6;
+            --emerald: #10d9a0;
+            --rose: #f43f5e;
+            --bg: #03040d;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: var(--bg);
+            position: relative;
+            overflow: hidden;
+            color: #f0f4ff;
+        }
+
+        /* ── Animated aurora background ── */
+        .aurora {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .aurora::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 70% 60% at 15% 0%, rgba(0,212,255,0.14) 0%, transparent 55%),
+                radial-gradient(ellipse 60% 55% at 90% 5%, rgba(139,92,246,0.14) 0%, transparent 55%),
+                radial-gradient(ellipse 40% 30% at 50% 100%, rgba(16,217,160,0.06) 0%, transparent 60%);
+            animation: auroraShift 12s ease infinite alternate;
+        }
+        @keyframes auroraShift {
+            0%   { filter: hue-rotate(0deg) brightness(1); }
+            50%  { filter: hue-rotate(15deg) brightness(1.1); }
+            100% { filter: hue-rotate(-10deg) brightness(0.95); }
+        }
+
+        /* ── Hexagonal grid ── */
+        .hex-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            opacity: 0.22;
+        }
+        .hex-grid svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ── Binary stream ── */
+        .binary-rain {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .bin-col {
+            position: absolute;
+            top: -100%;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: rgba(0,212,255,0.18);
+            writing-mode: vertical-lr;
+            animation: binRain linear infinite;
+            white-space: nowrap;
+            user-select: none;
+        }
+        @keyframes binRain {
+            0%   { top: -100%; opacity: 0; }
+            5%   { opacity: 1; }
+            95%  { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* ── Scanline ── */
+        @keyframes scanMove { 0% { top: -2px; } 100% { top: 100vh; } }
+        .scanline {
+            position: fixed;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(0,212,255,0.6), transparent);
+            animation: scanMove 8s linear infinite;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.45;
+        }
+
+        /* ── Corner decorations ── */
+        .corner {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            z-index: 2;
+            pointer-events: none;
+        }
+        .corner-tl { top: 16px; left: 16px; border-top: 1.5px solid rgba(0,212,255,0.5); border-left: 1.5px solid rgba(0,212,255,0.5); }
+        .corner-tr { top: 16px; right: 16px; border-top: 1.5px solid rgba(139,92,246,0.5); border-right: 1.5px solid rgba(139,92,246,0.5); }
+        .corner-bl { bottom: 16px; left: 16px; border-bottom: 1.5px solid rgba(0,212,255,0.5); border-left: 1.5px solid rgba(0,212,255,0.5); }
+        .corner-br { bottom: 16px; right: 16px; border-bottom: 1.5px solid rgba(139,92,246,0.5); border-right: 1.5px solid rgba(139,92,246,0.5); }
+
+        /* ── Side info ── */
+        .side-info {
+            position: fixed;
+            left: 28px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+        .side-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .side-stat-line {
+            width: 1px;
+            height: 40px;
+            background: linear-gradient(to bottom, transparent, rgba(0,212,255,0.3), transparent);
+        }
+        .side-stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.62rem;
+            color: rgba(0,212,255,0.5);
+            writing-mode: vertical-rl;
+            letter-spacing: 0.1em;
+        }
+
+        /* ── Card ── */
+        .login-wrap {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .login-card {
+            background: rgba(6, 10, 28, 0.92);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            border-radius: 20px;
+            padding: 40px 36px 32px;
+            border: 1px solid rgba(0,212,255,0.13);
+            box-shadow:
+                0 32px 80px rgba(0,0,0,0.75),
+                0 0 0 1px rgba(255,255,255,0.03),
+                inset 0 1px 0 rgba(255,255,255,0.05),
+                0 0 60px rgba(0,212,255,0.04);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Animated top glow bar */
+        .card-glow-bar {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent 0%, var(--cyan) 40%, var(--violet) 70%, transparent 100%);
+            opacity: 0;
+            animation: glowBarAppear 1s 0.3s forwards;
+        }
+        @keyframes glowBarAppear {
+            from { opacity: 0; transform: scaleX(0.4); }
+            to   { opacity: 0.95; transform: scaleX(1); }
+        }
+
+        /* Circuit corner accents on card */
+        .card-corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+        }
+        .card-corner-tl { top: 6px; left: 6px; border-top: 1px solid rgba(0,212,255,0.4); border-left: 1px solid rgba(0,212,255,0.4); }
+        .card-corner-tr { top: 6px; right: 6px; border-top: 1px solid rgba(139,92,246,0.4); border-right: 1px solid rgba(139,92,246,0.4); }
+        .card-corner-bl { bottom: 6px; left: 6px; border-bottom: 1px solid rgba(0,212,255,0.4); border-left: 1px solid rgba(0,212,255,0.4); }
+        .card-corner-br { bottom: 6px; right: 6px; border-bottom: 1px solid rgba(139,92,246,0.4); border-right: 1px solid rgba(139,92,246,0.4); }
+
+        /* Glow blob behind card inner */
+        .card-glow-bg {
+            position: absolute;
+            top: -100px; left: 50%;
+            transform: translateX(-50%);
+            width: 300px; height: 200px;
+            background: radial-gradient(ellipse, rgba(0,212,255,0.07) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        /* ── Brand ── */
+        .brand-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeUp 0.6s ease forwards;
+            opacity: 0;
+            animation-delay: 0.15s;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .brand-icon-wrap {
+            position: relative;
+            margin-bottom: 14px;
+        }
+        .brand-icon {
+            width: 62px;
+            height: 62px;
+            background: linear-gradient(135deg, var(--cyan), var(--violet));
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #fff;
+            box-shadow: 0 8px 30px rgba(0,212,255,0.3), 0 0 0 1px rgba(0,212,255,0.2);
+            animation: iconPulse 3s ease-in-out infinite;
+            position: relative;
+            z-index: 1;
+        }
+        @keyframes iconPulse {
+            0%, 100% { box-shadow: 0 8px 30px rgba(0,212,255,0.3), 0 0 0 1px rgba(0,212,255,0.2); }
+            50%      { box-shadow: 0 8px 40px rgba(139,92,246,0.45), 0 0 0 1px rgba(139,92,246,0.3); }
+        }
+        .brand-icon-ring {
+            position: absolute;
+            inset: -8px;
+            border-radius: 26px;
+            border: 1px solid rgba(0,212,255,0.15);
+            animation: ringPulse 3s ease-in-out infinite;
+        }
+        @keyframes ringPulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50%      { transform: scale(1.08); opacity: 0; }
+        }
+
+        .brand-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            color: #f0f4ff;
+            margin-bottom: 4px;
+        }
+        .brand-name span { background: linear-gradient(90deg, var(--cyan), var(--violet)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .brand-sub {
+            font-size: 0.74rem;
+            color: rgba(141,160,204,0.65);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        /* System tag */
+        .sys-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 8px;
+            padding: 3px 10px;
+            border: 1px solid rgba(16,217,160,0.25);
+            border-radius: 999px;
+            background: rgba(16,217,160,0.06);
+            font-size: 0.63rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--emerald);
+            letter-spacing: 0.08em;
+        }
+        .sys-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 6px var(--emerald); animation: sysDot 2s infinite; }
+        @keyframes sysDot { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+        /* ── Form ── */
+        .form-wrap {
+            animation: fadeUp 0.6s ease forwards;
+            opacity: 0;
+            animation-delay: 0.3s;
+        }
+
+        .field-group { margin-bottom: 18px; }
+
+        .field-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: rgba(141,160,204,0.75);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        .field-label-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--cyan); }
+
+        .input-wrap { position: relative; }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(141,160,204,0.4);
+            font-size: 0.95rem;
+            pointer-events: none;
+            transition: color 0.2s ease;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 12px 42px 12px 42px;
+            border: 1px solid rgba(70,110,200,0.2);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-family: 'Inter', sans-serif;
+            color: #f0f4ff;
+            background: rgba(3,8,24,0.75);
+            transition: all 0.25s ease;
+            outline: none;
+        }
+        .field-input::placeholder { color: rgba(141,160,204,0.3); }
+        .field-input:focus {
+            border-color: rgba(0,212,255,0.5);
+            background: rgba(0,212,255,0.04);
+            box-shadow: 0 0 0 3px rgba(0,212,255,0.08), 0 0 20px rgba(0,212,255,0.06);
+        }
+        .input-wrap:focus-within .input-icon { color: var(--cyan); }
+
+        .pw-toggle {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: rgba(141,160,204,0.4);
+            cursor: pointer;
+            font-size: 0.95rem;
+            padding: 4px;
+            transition: color 0.2s ease;
+        }
+        .pw-toggle:hover { color: var(--cyan); }
+
+        /* ── Error ── */
+        .alert-error {
+            background: rgba(244,63,94,0.08);
+            color: #fda4af;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(244,63,94,0.25);
+            margin-bottom: 18px;
+            font-size: 0.84rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ── Submit Button ── */
+        .submit-btn {
+            width: 100%;
+            border: none;
+            color: #03040d;
+            font-size: 0.9rem;
+            font-weight: 700;
+            font-family: 'Inter', sans-serif;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            border-radius: 10px;
+            padding: 13px;
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--cyan), var(--violet));
+            position: relative;
+            overflow: hidden;
+            transition: all 0.25s ease;
+            box-shadow: 0 6px 24px rgba(0,212,255,0.28);
+            margin-top: 8px;
+        }
+        .submit-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(0,212,255,0.42);
+        }
+        .submit-btn:active { transform: translateY(0); }
+        .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-shine {
+            position: absolute;
+            top: 0; left: -130%;
+            width: 130%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+            transform: skewX(-20deg);
+            animation: shine 1.8s linear infinite;
+            display: none;
+        }
+        .submit-btn.loading .btn-shine { display: block; }
+        @keyframes shine { from { left: -130%; } to { left: 130%; } }
+
+        .btn-content { display: inline-flex; align-items: center; justify-content: center; gap: 8px; position: relative; }
+
+        .btn-spinner {
+            width: 15px; height: 15px;
+            border: 2px solid rgba(3,4,13,0.3);
+            border-top-color: #03040d;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            display: none;
+        }
+        .submit-btn.loading .btn-spinner { display: inline-block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Footer ── */
+        .card-footer-links {
+            margin-top: 20px;
+            text-align: center;
+            animation: fadeUp 0.6s ease forwards;
+            opacity: 0;
+            animation-delay: 0.45s;
+        }
+        .card-footer-links p { font-size: 0.83rem; color: rgba(141,160,204,0.6); margin-bottom: 6px; }
+        .card-footer-links a { color: var(--cyan); text-decoration: none; font-weight: 600; transition: opacity 0.2s; }
+        .card-footer-links a:hover { opacity: 0.8; }
+
+        .security-note {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.68rem;
+            color: rgba(141,160,204,0.35);
+            letter-spacing: 0.04em;
+            margin-top: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        @media (max-width: 480px) { .login-card { padding: 32px 22px 26px; } .side-info { display: none; } }
+    </style>
+</head>
+
+<body>
+    <div class="scanline"></div>
+    <div class="aurora"></div>
+
+    <!-- Corner decorations -->
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+
+    <!-- Hexagonal SVG grid -->
+    <div class="hex-grid">
+        <svg xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <pattern id="hex" x="0" y="0" width="56" height="96" patternUnits="userSpaceOnUse" patternTransform="scale(1.2)">
+                    <polygon points="28,2 54,16 54,44 28,58 2,44 2,16" fill="none" stroke="rgba(0,212,255,0.35)" stroke-width="0.8"/>
+                    <polygon points="0,58 26,72 26,100 0,114" fill="none" stroke="rgba(139,92,246,0.25)" stroke-width="0.8"/>
+                    <polygon points="56,58 82,72 82,100 56,114" fill="none" stroke="rgba(139,92,246,0.25)" stroke-width="0.8"/>
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#hex)"/>
+        </svg>
+    </div>
+
+    <!-- Binary rain columns -->
+    <div class="binary-rain" id="binRain"></div>
+
+    <!-- Side info panel -->
+    <div class="side-info">
+        <div class="side-stat">
+            <div class="side-stat-line"></div>
+            <div class="side-stat-value">SYS.OK</div>
+            <div class="side-stat-line"></div>
+        </div>
+        <div class="side-stat">
+            <div class="side-stat-line"></div>
+            <div class="side-stat-value">v2.4.1</div>
+            <div class="side-stat-line"></div>
+        </div>
+    </div>
+
+    <div class="login-wrap">
+        <div class="login-card">
+            <div class="card-glow-bar"></div>
+            <div class="card-glow-bg"></div>
+            <div class="card-corner card-corner-tl"></div>
+            <div class="card-corner card-corner-tr"></div>
+            <div class="card-corner card-corner-bl"></div>
+            <div class="card-corner card-corner-br"></div>
+
+            <div class="brand-section">
+                <div class="brand-icon-wrap">
+                    <div class="brand-icon"><i class="bi bi-shield-fill-check"></i></div>
+                    <div class="brand-icon-ring"></div>
+                </div>
+                <div class="brand-name">FORENSIC <span>OPS</span></div>
+                <div class="brand-sub">Digital Forensic Investigation</div>
+                <div class="sys-tag"><div class="sys-dot"></div> SYSTEM ONLINE</div>
+            </div>
+
+            {% if error %}
+            <div class="alert-error"><i class="bi bi-exclamation-triangle-fill"></i>{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="/login" id="loginForm">
+                <div class="form-wrap">
+                    <div class="field-group">
+                        <label class="field-label" for="username">
+                            <div class="field-label-dot"></div> Username
+                        </label>
+                        <div class="input-wrap">
+                            <i class="bi bi-person input-icon"></i>
+                            <input class="field-input" type="text" id="username" name="username" required autocomplete="username" placeholder="Enter your username">
+                            <button type="button" class="pw-toggle" style="display:none;"></button>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="password">
+                            <div class="field-label-dot"></div> Password
+                        </label>
+                        <div class="input-wrap">
+                            <i class="bi bi-lock input-icon"></i>
+                            <input class="field-input" type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••••">
+                            <button type="button" class="pw-toggle" id="togglePassword" aria-label="Toggle password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="submit-btn" id="loginBtn">
+                        <div class="btn-shine"></div>
+                        <div class="btn-content">
+                            <div class="btn-spinner"></div>
+                            <span id="loginText"><i class="bi bi-shield-lock-fill"></i> &nbsp;Access System</span>
+                        </div>
+                    </button>
+                </div>
+            </form>
+
+            <div class="card-footer-links">
+                <p>New investigator? <a href="/signup">Create Account</a></p>
+                <p class="security-note"><i class="bi bi-lock-fill"></i>&nbsp;AES-256 &bull; Encrypted Channel &bull; Auth Required</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Binary rain
+        const rain = document.getElementById('binRain');
+        const cols = Math.floor(window.innerWidth / 28);
+        const chars = '01';
+        for (let i = 0; i < cols; i += 2) {
+            const col = document.createElement('div');
+            col.className = 'bin-col';
+            col.style.left = (i * 28) + 'px';
+            col.style.animationDuration = (18 + Math.random() * 20) + 's';
+            col.style.animationDelay = (Math.random() * 18) + 's';
+            col.style.opacity = (0.08 + Math.random() * 0.14).toString();
+            let txt = '';
+            for (let j = 0; j < 30; j++) txt += chars[Math.floor(Math.random() * 2)];
+            col.textContent = txt;
+            rain.appendChild(col);
+        }
+
+        const pwInput = document.getElementById('password');
+        const toggleBtn = document.getElementById('togglePassword');
+        const loginForm = document.getElementById('loginForm');
+        const loginBtn = document.getElementById('loginBtn');
+        const loginText = document.getElementById('loginText');
+
+        toggleBtn.addEventListener('click', () => {
+            const show = pwInput.type === 'password';
+            pwInput.type = show ? 'text' : 'password';
+            toggleBtn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        });
+
+        loginForm.addEventListener('submit', () => {
+            loginBtn.classList.add('loading');
+            loginBtn.disabled = true;
+            loginText.innerHTML = '&nbsp;Authenticating&hellip;';
+        });
+    </script>
+</body>
+
+</html>

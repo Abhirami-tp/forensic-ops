@@ -1,0 +1,278 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Deepfake Detection | Digital Forensic Analysis System{% endblock %}
+{% block module_title %}Deepfake Detection{% endblock %}
+{% block module_subtitle %}Dedicated workspace for AI-generated visual content risk screening{% endblock %}
+
+{% block module_content %}
+<div class="panel upload-panel">
+    <div class="section-title">
+        <div class="section-title-icon"><i class="bi bi-camera-reels"></i></div>
+        Upload Media for Deepfake Screening
+    </div>
+    <div class="upload-zone">
+        <i class="bi bi-camera-reels upload-zone-icon"></i>
+        <p class="upload-zone-hint">Drop your image here or click to browse<br><span
+                style="color:var(--text-muted);font-size:0.75rem;">Supported: JPG, JPEG, PNG, WEBP</span></p>
+        <input type="file" id="fileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp">
+        <label class="upload-label" for="fileInput"><i class="bi bi-folder2-open"></i> Choose Media</label>
+        <div class="file-info" id="fileInfo">No file selected</div>
+        <button class="analyze-btn" id="analyzeBtn" disabled><i class="bi bi-cpu-fill"></i> Run Deepfake
+            Screening</button>
+    </div>
+</div>
+
+<div class="panel upload-panel" style="border-left:3px solid rgba(0,212,255,0.3);">
+    <div class="section-title">
+        <div class="section-title-icon"><i class="bi bi-info-circle"></i></div>
+        Module Note
+    </div>
+    <div style="color:var(--text-secondary);font-size:0.84rem;line-height:1.6;">
+        This module runs your dedicated deepfake model from the local <span class="mono">models/</span> directory.
+        If loading fails, it shows model status in the results.
+    </div>
+</div>
+
+<div class="error-box" id="errorMessage"></div>
+
+<div class="loading-wrap" id="loading">
+    <div class="loader-ring-wrap">
+        <div class="loader-ring"></div>
+        <div class="loader-ring-inner"></div>
+        <div class="loader-center-dot"></div>
+    </div>
+    <div class="loader-text">Running deepfake screening and confidence scoring&hellip;</div>
+    <div class="loader-steps">
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+    </div>
+</div>
+
+<section id="results" class="results"></section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+    (() => {
+        let selectedFile = null;
+        let currentResults = null;
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const fileInfo = document.getElementById('fileInfo');
+        const loading = document.getElementById('loading');
+        const resultsDiv = document.getElementById('results');
+        const errorDiv = document.getElementById('errorMessage');
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) {
+                selectedFile = null;
+                analyzeBtn.disabled = true;
+                fileInfo.textContent = 'No file selected';
+                return;
+            }
+            selectedFile = file;
+            analyzeBtn.disabled = false;
+            fileInfo.innerHTML = `<strong>${file.name}</strong> (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+        });
+
+    analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            setLoading(true);
+            showError('');
+            resultsDiv.style.display = 'none';
+            analyzeBtn.disabled = true;
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('analysis_type', 'deepfake');
+
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Analysis failed');
+                currentResults = data;
+                renderResults(data);
+            } catch (err) {
+                showError(`Error: ${err.message}`);
+            } finally {
+                setLoading(false);
+                analyzeBtn.disabled = false;
+        }
+    });
+
+    resultsDiv.addEventListener('click', (event) => {
+        if (!event.target.closest('.generate-report-btn')) return;
+        window.generateReport();
+    });
+
+        window.generateReport = async function generateReport() {
+            if (!currentResults) return;
+            try {
+                const response = await fetch('/generate_report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filename: currentResults.filename,
+                        file_type: 'deepfake',
+                        results: currentResults,
+                        case_name: 'Deepfake Forensics ' + new Date().toISOString()
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Report generation failed');
+                window.location.href = data.download_url;
+            } catch (err) {
+                showError(`Error: ${err.message}`);
+            }
+        };
+
+        function setLoading(isLoading) { loading.style.display = isLoading ? 'block' : 'none'; }
+        function showError(message) {
+            if (!message) { errorDiv.style.display = 'none'; errorDiv.textContent = ''; return; }
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+        function toPercent(score) {
+            const s = Number(score);
+            return Number.isFinite(s) ? Math.max(0, Math.min(100, Math.round(s * 100))) : 0;
+        }
+        function getRiskLevel(score) {
+            const s = Number(score);
+            if (!Number.isFinite(s) || s < 0.3) return { cls: 'risk-safe', text: '🟢 Safe' };
+            if (s < 0.6) return { cls: 'risk-mid', text: '🟡 Suspicious' };
+            return { cls: 'risk-high', text: '🔴 High Risk' };
+        }
+        function getBarClass(score) {
+            const s = Number(score);
+            if (!Number.isFinite(s) || s < 0.3) return 'bg-success';
+            if (s < 0.6) return 'bg-warning';
+            return 'bg-danger';
+        }
+        function createCard(title, icon, content) {
+            return `<div class="panel result-card"><div class="card-head"><i class="bi ${icon}"></i> ${title}</div>${content}</div>`;
+        }
+
+        function renderRows(obj) {
+            return Object.entries(obj || {}).map(([key, value]) => {
+                const safeVal = value === null || value === undefined || value === '' ? 'Not found' : value;
+                return `<div class="result-item"><div class="label">${String(key).replace(/_/g, ' ')}</div><div class="value">${safeVal}</div></div>`;
+            }).join('');
+        }
+
+        function renderResults(data) {
+            const deepfake = data.deepfake_analysis || {};
+            const score = Number(deepfake.deepfake_probability ?? 0);
+            const pct = toPercent(score);
+            const risk = getRiskLevel(score);
+            const face = deepfake.face_detection || {};
+            const xai = deepfake.explainability || {};
+            const metadata = deepfake.metadata_analysis || {};
+            const noise = deepfake.noise_analysis || {};
+            const compression = deepfake.compression_analysis || {};
+            const gan = deepfake.gan_artifact_analysis || {};
+            const evidence = deepfake.evidence_info || {};
+
+            let html = '';
+
+            html += createCard('Deepfake Risk Indicator', 'bi-camera-reels', `
+            <div class="metric">
+                <div class="metric-head">
+                    <span>Estimated Deepfake Probability</span>
+                    <span class="risk-badge ${risk.cls}">${risk.text} ${pct}%</span>
+                </div>
+                <div class="progress"><div class="progress-bar ${getBarClass(score)}" style="width:${pct}%"></div></div>
+                <div class="small text-secondary mt-1">${deepfake.interpretation || 'Inference completed'}</div>
+            </div>
+            <div class="result-item"><div class="label">Prediction Label</div><div class="value">${deepfake.prediction_label || 'N/A'}</div></div>
+            <div class="result-item"><div class="label">Model Confidence</div><div class="value">${Number.isFinite(Number(deepfake.confidence)) ? toPercent(deepfake.confidence) + '%' : 'N/A'}</div></div>
+            <div class="result-item"><div class="label">Model Status</div><div class="value">${deepfake.model_status || 'N/A'}</div></div>
+            <div class="result-item"><div class="label">Model Path</div><div class="value mono">${deepfake.model_path || 'N/A'}</div></div>
+        `);
+
+            html += createCard('Face Detection', 'bi-person-bounding-box', `
+            <div class="result-item"><div class="label">Faces Detected</div><div class="value">${face.total_faces_detected ?? 0}</div></div>
+            <div class="result-item"><div class="label">Face Candidates</div><div class="value">${face.candidate_faces_detected ?? face.total_faces_detected ?? 0}</div></div>
+            <div class="result-item"><div class="label">Analysis Target</div><div class="value">${face.analysis_target || 'N/A'}</div></div>
+            <div class="result-item"><div class="label">Detector Used</div><div class="value">${face.face_detector_used || 'None'}</div></div>
+            <div class="result-item"><div class="label">Bounding Boxes</div><div class="value mono">${Array.isArray(face.face_boxes) && face.face_boxes.length ? JSON.stringify(face.face_boxes) : 'None'}</div></div>
+            <div class="result-item"><div class="label">Fallback Reason</div><div class="value">${face.fallback_reason || 'None'}</div></div>
+            ${face.face_detection_image_url ? `<div class="mt-3"><div class="small text-secondary mb-1">Detected Faces</div><img src="${face.face_detection_image_url}" style="max-width:100%; border-radius:10px; border:1px solid rgba(120,140,200,0.3);" /></div>` : ''}
+            ${face.analysis_face_crop_url ? `<div class="mt-3"><div class="small text-secondary mb-1">Cropped Face Used For AI Analysis</div><img src="${face.analysis_face_crop_url}" style="max-width:100%; border-radius:10px; border:1px solid rgba(120,140,200,0.3);" /></div>` : ''}
+        `);
+
+            html += createCard('Manipulation Heatmap (Grad-CAM)', 'bi-fire', `
+            <div class="result-item"><div class="label">Grad-CAM Status</div><div class="value">${xai.gradcam_available ? 'Available' : (xai.gradcam_error || 'Unavailable')}</div></div>
+            <div class="result-item"><div class="label">Model Layer</div><div class="value">${xai.gradcam_layer || 'N/A'}</div></div>
+            ${xai.gradcam_overlay_url ? `<div class="mt-3"><div class="small text-secondary mb-1">Overlay (Red = suspected manipulation, Blue = normal)</div><img src="${xai.gradcam_overlay_url}" style="max-width:100%; border-radius:10px; border:1px solid rgba(120,140,200,0.3);" /></div>` : ''}
+            ${xai.gradcam_heatmap_url ? `<div class="mt-3"><div class="small text-secondary mb-1">Heatmap</div><img src="${xai.gradcam_heatmap_url}" style="max-width:100%; border-radius:10px; border:1px solid rgba(120,140,200,0.3);" /></div>` : ''}
+        `);
+
+            html += createCard('Image Metadata (EXIF) Analysis', 'bi-card-checklist', `
+            ${renderRows({
+                file_type: metadata.file_type,
+                resolution: metadata.resolution,
+                creation_date: metadata.creation_date,
+                camera_model: metadata.camera_model,
+                editing_software: metadata.editing_software,
+                editing_software_flag: metadata.editing_software_flag ? 'Flagged as potential manipulation indicator' : 'No known editor flag'
+            })}
+        `);
+
+            html += createCard('Noise Pattern Analysis', 'bi-soundwave', `
+            ${renderRows({
+                noise_consistency_score: noise.noise_consistency_score,
+                cloning_score: noise.cloning_score,
+                noise_interpretation: noise.noise_interpretation
+            })}
+            <div class="result-item"><div class="label">Possible Synthetic Artifacts</div><div class="value">${Array.isArray(noise.possible_synthetic_artifacts) && noise.possible_synthetic_artifacts.length ? noise.possible_synthetic_artifacts.join('; ') : 'None'}</div></div>
+        `);
+
+            html += createCard('Compression Artifact Detection', 'bi-grid-3x3-gap', `
+            ${renderRows({
+                compression_quality_score: compression.compression_quality_score,
+                artifact_presence: compression.artifact_presence ? 'Detected' : 'Not detected',
+                block_artifact_ratio: compression.block_artifact_ratio,
+                double_compression_score: compression.double_compression_score,
+                compression_interpretation: compression.compression_interpretation
+            })}
+            <div class="result-item"><div class="label">Artifact Indicators</div><div class="value">${Array.isArray(compression.artifact_indicators) && compression.artifact_indicators.length ? compression.artifact_indicators.join('; ') : 'None'}</div></div>
+        `);
+
+            html += createCard('GAN Artifact Detection', 'bi-cpu', `
+            ${renderRows({
+                gan_artifact_score: gan.gan_artifact_score,
+                interpretation: gan.interpretation
+            })}
+        `);
+
+            html += createCard('Forensic Evidence Information', 'bi-journal-check', `
+            ${renderRows({
+                evidence_id: evidence.evidence_id,
+                case_id: evidence.case_id,
+                analysis_timestamp: evidence.analysis_timestamp,
+                model_version: evidence.model_version
+            })}
+        `);
+
+            html += createCard('Forensic Conclusion', 'bi-clipboard2-check', `
+            <div class="result-item" style="align-items:flex-start;">
+                <div class="label">Summary</div>
+                <div class="value" style="text-align:left;">${deepfake.forensic_conclusion || 'Conclusion unavailable.'}</div>
+            </div>
+        `);
+
+            html += `
+            <div class="text-center mt-3 mb-3">
+                <button type="button" class="btn btn-outline-info px-4 generate-report-btn">
+                    <i class="bi bi-file-earmark-pdf"></i> Generate Deepfake Report
+                </button>
+            </div>
+        `;
+
+            resultsDiv.innerHTML = html;
+            resultsDiv.style.display = 'block';
+        }
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+Return-Path: <attacker@fraud-alerts.top>
+Received: from unknown-host (unknown [185.193.126.44])
+        by mx.google.com with ESMTPS id z19si7654321qka.987.2026.03.09.11.45.10
+        for <user@example.com>;
+        Mon, 09 Mar 2026 11:45:10 +0000
+Authentication-Results: mx.google.com;
+        spf=fail (google.com: domain of fraud-alerts.top does not designate 185.193.126.44 as permitted sender) smtp.mailfrom=fraud-alerts.top;
+        dkim=fail (bad signature) header.i=@paypal.com header.s=selector1 header.b=fakesignature;
+        dmarc=fail (p=REJECT sp=REJECT dis=NONE) header.from=paypal.com
+Received-SPF: fail (google.com: domain of fraud-alerts.top does not designate 185.193.126.44 as permitted sender)
+DKIM-Signature: v=1; a=rsa-sha256; d=paypal.com; s=selector1;
+        c=relaxed/relaxed; q=dns/txt;
+        h=from:to:subject:date:message-id;
+        bh=invalidhashvalueexample;
+        b=invalidsignatureexample;
+From: PayPal Security Team <security@paypal.com>
+To: user@example.com
+Subject: URGENT: Account Suspended - Immediate Action Required
+Date: Mon, 09 Mar 2026 11:45:10 +0000
+Message-ID: <9988776655@fraud-alerts.top>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+Dear Customer,
+
+URGENT! Immediate action required. Your account is suspended and will expire today.
+We detected unusual activity, unauthorized login, and compromised access.
+Verify now, act now, limited time, action required, expires in 30 minutes.
+
+To restore access, confirm your password, credit card, bank account, SSN, and PIN now:
+http://paypal.com@secure.verify.account-update.billing-alert.top/login/confirm%20now
+http://185.193.126.44/secure-login/verify/account/update
+
+Failure to comply immediately will result in permanent lock.
+
+Thank you,
+PayPal Security Team

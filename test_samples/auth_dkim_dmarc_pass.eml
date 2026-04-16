@@ -1,0 +1,35 @@
+Return-Path: <security@paypal.com>
+Received: from mail.paypal.com (mail.paypal.com [64.4.250.36])
+        by mx.google.com with ESMTPS id x12si1234567qka.123.2026.03.09.10.10.10
+        for <user@example.com>
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384);
+        Mon, 09 Mar 2026 10:10:10 +0000
+Authentication-Results: mx.google.com;
+        spf=pass smtp.mailfrom=paypal.com;
+        dkim=pass header.i=@paypal.com header.s=selector1 header.b=abc123xyz;
+        dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=paypal.com
+Received-SPF: pass (google.com: domain of paypal.com designates 64.4.250.36 as permitted sender)
+DKIM-Signature: v=1; a=rsa-sha256; d=paypal.com; s=selector1;
+        c=relaxed/relaxed; q=dns/txt;
+        h=from:to:subject:date:message-id;
+        bh=YzFhY2IyMzQ1Njc4OWFiY2RlZmdoaWprbG1ub3BxcnN0dXY=;
+        b=abc123xyz987654321signatureexample;
+From: PayPal Security <security@paypal.com>
+To: user@example.com
+Subject: Security Alert - New Login Detected
+Date: Mon, 09 Mar 2026 10:10:10 +0000
+Message-ID: <1234567890@mail.paypal.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+Dear Customer,
+
+We detected a new login to your PayPal account from a new device.
+
+If this was you, no action is required.
+
+If you did not perform this login, please verify your account immediately:
+https://paypal.com/security-check
+
+Thank you,
+PayPal Security Team

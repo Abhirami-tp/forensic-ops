@@ -1,0 +1,308 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Image Forensics | Digital Forensic Analysis System{% endblock %}
+{% block module_title %}Image Forensics{% endblock %}
+{% block module_subtitle %}Upload image evidence for tamper detection, metadata inspection, and CNN-based forensic
+analysis{% endblock %}
+
+{% block head_extra %}
+<style>
+    .report-gen-wrap {
+        text-align: center;
+        margin: 16px 0 8px;
+    }
+
+    .report-gen-wrap .btn {
+        background: transparent;
+        border: 1px solid rgba(0, 212, 255, 0.32);
+        color: var(--cyan);
+        border-radius: var(--radius-sm);
+        padding: 11px 26px;
+        font-weight: 600;
+        font-size: 0.84rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .report-gen-wrap .btn:hover {
+        background: var(--cyan-dim);
+        border-color: var(--cyan);
+        box-shadow: var(--cyan-glow);
+        transform: translateY(-1px);
+        color: #fff;
+    }
+
+    .section-title-icon {
+        width: 30px;
+        height: 30px;
+        background: linear-gradient(135deg, var(--cyan-dim), var(--violet-dim));
+        border: 1px solid rgba(0, 212, 255, 0.18);
+        border-radius: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--cyan);
+        font-size: 0.8rem;
+        flex-shrink: 0;
+    }
+
+    .upload-zone-icon {
+        font-size: 2.4rem;
+        color: var(--cyan);
+        opacity: 0.4;
+        margin-bottom: 10px;
+        display: block;
+    }
+
+    .upload-zone-hint {
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+        margin-bottom: 18px;
+    }
+
+    .selected-image-preview {
+        width: 100%;
+        max-height: 420px;
+        object-fit: contain;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.02);
+    }
+</style>
+{% endblock %}
+
+{% block module_content %}
+<div class="panel upload-panel">
+    <div class="section-title">
+        <div class="section-title-icon"><i class="bi bi-cloud-upload"></i></div>
+        Upload Image Evidence
+    </div>
+    <div class="upload-zone">
+        <i class="bi bi-image upload-zone-icon"></i>
+        <p class="upload-zone-hint">Drop your image here or click to browse<br><span
+                style="color:var(--text-muted);font-size:0.75rem;">Supported: JPG, JPEG, PNG, WEBP</span></p>
+        <input type="file" id="fileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp">
+        <label class="upload-label" for="fileInput"><i class="bi bi-folder2-open"></i> Choose Image</label>
+        <div class="file-info" id="fileInfo">No file selected</div>
+        <button class="analyze-btn" id="analyzeBtn" disabled>
+            <i class="bi bi-cpu-fill"></i> Analyze Image
+        </button>
+    </div>
+</div>
+
+<div class="error-box" id="errorMessage" style="display:none;"></div>
+
+<div class="loading-wrap" id="loading">
+    <div class="loader-ring-wrap">
+        <div class="loader-ring"></div>
+        <div class="loader-ring-inner"></div>
+        <div class="loader-center-dot"></div>
+    </div>
+    <div class="loader-text">Running image forensic pipelines&hellip;</div>
+    <div class="loader-steps">
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+        <div class="loader-step"></div>
+    </div>
+</div>
+
+<section id="results" class="results"></section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+    (() => {
+        let selectedFile = null;
+        let selectedImagePreviewUrl = null;
+        let currentResults = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const fileInfo = document.getElementById('fileInfo');
+        const loading = document.getElementById('loading');
+        const resultsDiv = document.getElementById('results');
+        const errorDiv = document.getElementById('errorMessage');
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) {
+                selectedFile = null;
+                if (selectedImagePreviewUrl) {
+                    URL.revokeObjectURL(selectedImagePreviewUrl);
+                    selectedImagePreviewUrl = null;
+                }
+                analyzeBtn.disabled = true;
+                fileInfo.textContent = 'No file selected';
+                return;
+            }
+            selectedFile = file;
+
+            if (selectedImagePreviewUrl) {
+                URL.revokeObjectURL(selectedImagePreviewUrl);
+            }
+            selectedImagePreviewUrl = URL.createObjectURL(file);
+
+            analyzeBtn.disabled = false;
+            fileInfo.innerHTML = `<i class="bi bi-file-earmark-check" style="color:var(--emerald)"></i> <strong>${file.name}</strong> &nbsp;${(file.size / 1024 / 1024).toFixed(2)} MB`;
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (selectedImagePreviewUrl) {
+                URL.revokeObjectURL(selectedImagePreviewUrl);
+            }
+        });
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            setLoading(true);
+            showError('');
+            resultsDiv.style.display = 'none';
+            analyzeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Analysis failed');
+                currentResults = data;
+                renderResults(data);
+            } catch (err) {
+                showError(`<i class="bi bi-exclamation-triangle-fill"></i>&nbsp; Error: ${err.message}`);
+            } finally {
+                setLoading(false);
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        resultsDiv.addEventListener('click', (event) => {
+            if (!event.target.closest('.generate-report-btn')) return;
+            window.generateReport();
+        });
+
+        window.generateReport = async function () {
+            if (!currentResults) return;
+            try {
+                const response = await fetch('/generate_report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: currentResults.filename, file_type: currentResults.file_type, results: currentResults, case_name: 'Image Forensics ' + new Date().toISOString() })
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'Report generation failed');
+                window.location.href = data.download_url;
+            } catch (err) {
+                showError(`<i class="bi bi-exclamation-triangle-fill"></i>&nbsp; Error: ${err.message}`);
+            }
+        };
+
+        function setLoading(v) { loading.style.display = v ? 'block' : 'none'; }
+        function showError(msg) {
+            if (!msg) { errorDiv.style.display = 'none'; errorDiv.innerHTML = ''; return; }
+            errorDiv.innerHTML = msg; errorDiv.style.display = 'flex';
+        }
+        function getRiskLevel(score) {
+            const s = Number(score);
+            if (!Number.isFinite(s) || s < 0.3) return { cls: 'risk-safe', text: '🟢 Safe' };
+            if (s < 0.6) return { cls: 'risk-mid', text: '🟡 Suspicious' };
+            return { cls: 'risk-high', text: '🔴 High Risk' };
+        }
+        function getBarClass(score) {
+            const s = Number(score);
+            if (!Number.isFinite(s) || s < 0.3) return 'bg-success';
+            if (s < 0.6) return 'bg-warning';
+            return 'bg-danger';
+        }
+        function toPercent(score) {
+            const s = Number(score);
+            return Number.isFinite(s) ? Math.max(0, Math.min(100, Math.round(s * 100))) : 0;
+        }
+        function formatKey(key) { return String(key).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()); }
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function isTechnicalField(key, value) {
+            return String(key).toLowerCase().includes('hash') || String(value || '').length > 40;
+        }
+        function createCard(title, icon, content) {
+            return `<div class="panel result-card"><div class="card-head"><div class="card-head-icon"><i class="bi ${icon}"></i></div>${title}</div>${content}</div>`;
+        }
+        function renderRows(obj) {
+            return Object.entries(obj || {}).map(([key, value]) => {
+                const safeVal = value === null || value === undefined || value === '' ? 'Not found' : value;
+                const mono = isTechnicalField(key, safeVal) ? 'mono' : '';
+                return `<div class="result-item"><div class="label">${formatKey(key)}</div><div class="value ${mono}">${safeVal}</div></div>`;
+            }).join('');
+        }
+        function renderMetric(label, score, subtitle = '') {
+            const pct = toPercent(score);
+            const risk = getRiskLevel(score);
+            return `
+            <div class="metric">
+                <div class="metric-head"><span>${label}</span><span class="risk-badge ${risk.cls}">${risk.text} ${pct}%</span></div>
+                <div class="progress"><div class="progress-bar ${getBarClass(score)}" style="width:${pct}%"></div></div>
+                ${subtitle ? `<div class="small mt-1" style="color:var(--text-muted)">${subtitle}</div>` : ''}
+            </div>`;
+        }
+        function renderNested(obj) {
+            let html = '';
+            Object.entries(obj || {}).forEach(([k, v]) => {
+                if (v && typeof v === 'object' && !Array.isArray(v)) {
+                    html += `<div class="mt-2 mb-1 fw-semibold" style="color:var(--cyan);font-size:0.75rem;letter-spacing:0.06em;text-transform:uppercase;">${formatKey(k)}</div>`;
+                    html += renderRows(v);
+                } else {
+                    html += renderRows({ [k]: v });
+                }
+            });
+            return html || '<div style="color:var(--text-muted)">No detailed output</div>';
+        }
+
+        function renderResults(data) {
+            let html = '';
+            if (selectedImagePreviewUrl && selectedFile) {
+                html += createCard('Selected Evidence Image', 'bi-image', `
+                    <img src="${selectedImagePreviewUrl}" alt="Selected image preview" class="selected-image-preview">
+                    <div class="small mt-2" style="color:var(--text-muted)">Source: ${escapeHtml(selectedFile.name)}</div>
+                `);
+            }
+            if (data.overall_assessment) {
+                html += createCard('Overall Assessment', 'bi-speedometer2',
+                    renderMetric('Overall Risk Score', Number(data.overall_assessment.risk_score || 0), data.overall_assessment.interpretation || 'Analysis complete'));
+            }
+            if (data.hashes) html += createCard('Cryptographic Hashes', 'bi-fingerprint', renderRows(data.hashes));
+            if (data.metadata && data.metadata.basic_info) html += createCard('Metadata Analysis', 'bi-database-check', renderRows(data.metadata.basic_info));
+            if (data.ela && data.ela.statistics) {
+                let content = renderMetric('ELA Tampering Score', Number(data.ela.statistics.tampering_score || 0), data.ela.statistics.interpretation || 'ELA complete');
+                if (Array.isArray(data.ela.statistics.indicators) && data.ela.statistics.indicators.length) {
+                    content += `<ul class="list-clean">${data.ela.statistics.indicators.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+                }
+                html += createCard('Image Tampering (ELA)', 'bi-image-alt', content);
+            }
+            if (data.cnn_analysis) {
+                const score = Number(data.cnn_analysis.tampering_probability ?? data.cnn_analysis.heuristic_tampering_score ?? 0);
+                let content = renderMetric('CNN Tampering Probability', score, data.cnn_analysis.interpretation || 'Model inference complete');
+                content += renderRows({
+                    prediction_label: data.cnn_analysis.prediction_label || 'N/A',
+                    confidence: Number.isFinite(Number(data.cnn_analysis.confidence)) ? `${toPercent(data.cnn_analysis.confidence)}%` : 'N/A',
+                    model_status: data.cnn_analysis.model_status || 'N/A'
+                });
+                html += createCard('Deep Learning Analysis', 'bi-cpu', content);
+            }
+            if (data.jpeg_analysis) html += createCard('JPEG Compression Forensics', 'bi-grid-3x3-gap', renderNested(data.jpeg_analysis));
+            if (data.noise_analysis) html += createCard('Noise Pattern Analysis', 'bi-soundwave', renderNested(data.noise_analysis));
+
+            html += `<div class="report-gen-wrap"><button type="button" class="btn generate-report-btn"><i class="bi bi-file-earmark-pdf"></i> Generate Forensic Report</button></div>`;
+            resultsDiv.innerHTML = html;
+            resultsDiv.style.display = 'block';
+        }
+    })();
+</script>
+{% endblock %}
